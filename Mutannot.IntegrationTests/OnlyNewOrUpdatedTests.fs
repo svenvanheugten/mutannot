@@ -252,8 +252,8 @@ let ``run --only-new-or-updated-since skips the unchanged mutations of files the
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -91,7 +91,6 @@
-         |> Array.filter (String.IsNullOrWhiteSpace >> not)
+@@ -92,7 +92,6 @@
+             .Split('\000', StringSplitOptions.RemoveEmptyEntries)
          // A modified-then-deleted file still shows in the diff but no longer exists
          // on disk, so it carries no working-tree patches; drop it.
 -        |> Array.filter (fun relativePath -> File.Exists(Path.Combine(gitRoot, relativePath)))
@@ -334,3 +334,33 @@ let ``run --only-new-or-updated-since builds nothing when the branch touches no 
         // so the absence of an obj directory is exactly the absence of that build.
         Assert.False(Directory.Exists(Path.Combine(testDir, "obj")))
         Assert.False(Directory.Exists(Path.Combine(libDir, "obj"))))
+
+[<Fact>]
+[<ShouldCatch("""
+--- a/Mutannot/Git.fs
++++ b/Mutannot/Git.fs
+@@ -82,7 +82,7 @@
+     let changedSourceFiles (gitRoot: string) (baseBranch: string) =
+         (cli {
+             Exec "git"
+-            Arguments [ "diff"; "--name-only"; "-z"; baseBranch; "--"; "*.cs"; "*.fs" ]
++            Arguments [ "diff"; "--name-only"; baseBranch; "--"; "*.cs"; "*.fs" ]
+             WorkingDirectory gitRoot
+             Encoding(UTF8Encoding false)
+          }
+""")>]
+let ``run --only-new-or-updated-since runs the mutations of files with non-ASCII characters in their names`` () =
+    withScratch (fun scratch ->
+        let _, testDir, testProject = scaffold scratch
+
+        markBaseAndStartFeature scratch
+
+        // Feature: add a test file with a surviving mutation, so running it makes the
+        // run exit 3.
+        File.WriteAllText(Path.Combine(testDir, "GrüßeTests.cs"), testClass "GruesseTests" "GruessePasses" mutateSub)
+        commit scratch "add mutation in a file with a non-ASCII name"
+
+        let scopedExit =
+            Program.main [| "run"; testProject; "--only-new-or-updated-since"; "base" |]
+
+        Assert.Equal(3, scopedExit))

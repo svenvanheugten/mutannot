@@ -11,14 +11,15 @@ open Mutannot.IntegrationTests.TestSupport
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -36,6 +36,6 @@
-             .Split('\n')
-         |> Array.map (fun line -> line.Trim())
-         |> Array.filter (String.IsNullOrWhiteSpace >> not)
+@@ -68,7 +68,7 @@
+          |> Output.throwIfErrored
+          |> Output.toText)
+             .Split('\000', StringSplitOptions.RemoveEmptyEntries)
 -        |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
 +        |> Array.map (fun relativePath -> Path.GetFullPath(relativePath))
          |> Array.filter File.Exists
          |> Array.toList
+
 """)>]
 let ``sourceFiles returns absolute paths for untracked files, recursing into subdirectories`` () =
     withScratch (fun scratch ->
@@ -35,8 +36,8 @@ let ``sourceFiles returns absolute paths for untracked files, recursing into sub
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -33,10 +33,7 @@
-                 [ "ls-files"
+@@ -56,10 +56,7 @@
+                   "-z"
                    "--cached"
                    "--others"
 -                  "--exclude-standard"
@@ -46,7 +47,7 @@ let ``sourceFiles returns absolute paths for untracked files, recursing into sub
 +                  "--exclude-standard" ]
 
              WorkingDirectory directory
-          }
+             Encoding(UTF8Encoding false)
 """)>]
 let ``sourceFiles ignores files that are not C# or F#`` () =
     withScratch (fun scratch ->
@@ -64,8 +65,8 @@ let ``sourceFiles ignores files that are not C# or F#`` () =
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -33,7 +33,6 @@
-                 [ "ls-files"
+@@ -56,7 +56,6 @@
+                   "-z"
                    "--cached"
                    "--others"
 -                  "--exclude-standard"
@@ -85,3 +86,24 @@ let ``sourceFiles excludes gitignored files`` () =
 
         Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Keep.cs")), result)
         Assert.DoesNotContain(Path.GetFullPath(Path.Combine(scratch, "obj", "Ignored.cs")), result))
+
+[<Fact>]
+[<ShouldCatch("""
+--- a/Mutannot/Git.fs
++++ b/Mutannot/Git.fs
+@@ -53,7 +53,6 @@
+
+             Arguments
+                 [ "ls-files"
+-                  "-z"
+                   "--cached"
+                   "--others"
+                   "--exclude-standard"
+""")>]
+let ``sourceFiles returns files with non-ASCII characters in their names`` () =
+    withScratch (fun scratch ->
+        File.WriteAllText(Path.Combine(scratch, "Grüße.cs"), "public class Gruesse {}\n")
+
+        let result = Git.sourceFiles scratch
+
+        Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Grüße.cs")), result))

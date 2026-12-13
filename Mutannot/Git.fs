@@ -45,13 +45,15 @@ module Git =
     // untracked half honor .gitignore, so ignored build output stays out. ls-files
     // reports paths relative to its working directory, so they are resolved back
     // against `directory`; and `--cached` can list a file that has been deleted from
-    // disk but not yet staged as removed, so those are dropped here.
+    // disk but not yet staged as removed, so those are dropped here. `-z` keeps git
+    // from quoting paths with non-ASCII characters.
     let sourceFiles (directory: string) =
         (cli {
             Exec "git"
 
             Arguments
                 [ "ls-files"
+                  "-z"
                   "--cached"
                   "--others"
                   "--exclude-standard"
@@ -60,13 +62,12 @@ module Git =
                   "*.fs" ]
 
             WorkingDirectory directory
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored
          |> Output.toText)
-            .Split('\n')
-        |> Array.map (fun line -> line.Trim())
-        |> Array.filter (String.IsNullOrWhiteSpace >> not)
+            .Split('\000', StringSplitOptions.RemoveEmptyEntries)
         |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
         |> Array.filter File.Exists
         |> Array.toList
@@ -76,19 +77,19 @@ module Git =
     // repository-root-relative -- the form contentsAtBase's `base:path` also
     // expects). Both added and modified files appear; deleted files are dropped since
     // they hold no current patches to run. Used by `run --only-new-or-updated-since`
-    // to look at just the files a branch touched.
+    // to look at just the files a branch touched. `-z` keeps git from quoting paths
+    // with non-ASCII characters.
     let changedSourceFiles (gitRoot: string) (baseBranch: string) =
         (cli {
             Exec "git"
-            Arguments [ "diff"; "--name-only"; baseBranch; "--"; "*.cs"; "*.fs" ]
+            Arguments [ "diff"; "--name-only"; "-z"; baseBranch; "--"; "*.cs"; "*.fs" ]
             WorkingDirectory gitRoot
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored
          |> Output.toText)
-            .Split('\n')
-        |> Array.map (fun line -> line.Trim())
-        |> Array.filter (String.IsNullOrWhiteSpace >> not)
+            .Split('\000', StringSplitOptions.RemoveEmptyEntries)
         // A modified-then-deleted file still shows in the diff but no longer exists
         // on disk, so it carries no working-tree patches; drop it.
         |> Array.filter (fun relativePath -> File.Exists(Path.Combine(gitRoot, relativePath)))

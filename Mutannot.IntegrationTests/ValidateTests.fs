@@ -206,9 +206,9 @@ let ``validate succeeds when the file has no ShouldCatch attributes`` () =
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -32,7 +32,6 @@
-             Arguments
+@@ -55,7 +55,6 @@
                  [ "ls-files"
+                   "-z"
                    "--cached"
 -                  "--others"
                    "--exclude-standard"
