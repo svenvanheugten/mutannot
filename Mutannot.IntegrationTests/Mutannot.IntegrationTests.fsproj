@@ -26,10 +26,10 @@
     <Compile Include="PathSeparatorTests.fs" />
     <Compile Include="RebuildTests.fs" />
     <Compile Include="InternalsVisibleToTests.fs" />
-    <Compile Include="VcsTests.fs" />
+    <Compile Include="GitTests.fs" />
     <Compile Include="ValidateTests.fs" />
     <Compile Include="ValidateMatchesRunTests.fs" />
-    <Compile Include="OutsideVcsTests.fs" />
+    <Compile Include="OutsideGitTests.fs" />
     <Compile Include="ModuleLevelTestTests.fs" />
     <Compile Include="JobsTests.fs" />
     <Compile Include="OnlyNewOrUpdatedTests.fs" />

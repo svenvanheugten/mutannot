@@ -27,7 +27,7 @@ let private calcSource =
 +++ b/Mutannot/PatchValidator.fs
 @@ -54,7 +54,7 @@
      let private checkPatch (gitRoot: string) (patch: string) =
-         let output = Vcs.apply gitRoot [ "--check" ] patch
+         let output = Git.apply gitRoot [ "--check" ] patch
 
 -        if Output.toExitCode output = 0 then
 +        if Output.toExitCode output <> 0 then
@@ -94,7 +94,7 @@ let ``validate accepts patches that still apply in an fsproj test file`` () =
 +++ b/Mutannot/PatchValidator.fs
 @@ -123,7 +123,7 @@
              let gitRoot =
-                 Vcs.root (
+                 Git.root (
                      if Directory.Exists fullPath then
                          fullPath
                      else
@@ -223,7 +223,7 @@ let ``validate succeeds when the file has no ShouldCatch attributes`` () =
 
          let sourceFiles =
              if Directory.Exists fullPath then
--                Vcs.sourceFiles fullPath
+-                Git.sourceFiles fullPath
 +                []
              else
                  [ fullPath ]
@@ -259,23 +259,9 @@ let ``validate scans a directory, including newly created untracked files`` () =
         let exitCode = Program.main [| "validate"; scratch |]
         Assert.Equal(3, exitCode))
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
-[<ShouldCatch("""
---- a/Mutannot/Vcs.fs
-+++ b/Mutannot/Vcs.fs
-@@ -39,7 +39,7 @@
-         if succeeds "git" [ "rev-parse"; "--show-toplevel" ] directory then
-             Git
-         elif succeeds "jj" [ "root" ] directory then
--            Jj
-+            Git
-         else
-             Git
-""")>]
-let ``validate accepts a directory whose patches still apply`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+[<Fact>]
+let ``validate accepts a directory whose patches still apply`` () =
+    withScratch (fun scratch ->
         File.WriteAllText(Path.Combine(scratch, "Calc.cs"), calcSource)
 
         let patch =

@@ -1,4 +1,4 @@
-module Mutannot.IntegrationTests.VcsTests
+module Mutannot.IntegrationTests.GitTests
 
 open System.IO
 open Xunit
@@ -7,14 +7,7 @@ open Mutannot.Annotations
 open Mutannot.IntegrationTests.ScratchFixtures
 open Mutannot.IntegrationTests.TestSupport
 
-// The `sourceFiles` scan behaves identically under git and under a jj repository not
-// co-located with git, so each shared behaviour is a [<Theory>] over both backends.
-// Both backends' mutations are stacked: a failing row fails the whole theory, so the
-// Git.fs mutation is caught by the git row and the Jj.fs one by the jj row.
-
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
+[<Fact>]
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
@@ -27,33 +20,18 @@ open Mutannot.IntegrationTests.TestSupport
          |> Array.filter File.Exists
          |> Array.toList
 """)>]
-[<ShouldCatch("""
---- a/Mutannot/Jj.fs
-+++ b/Mutannot/Jj.fs
-@@ -39,7 +39,7 @@
-             .Split('\n')
-         |> Array.map (fun line -> line.Trim())
-         |> Array.filter (String.IsNullOrWhiteSpace >> not)
--        |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
-+        |> Array.map (fun relativePath -> Path.GetFullPath(relativePath))
-         |> Array.filter (fun path -> Path.GetExtension path = ".cs" || Path.GetExtension path = ".fs")
-         |> Array.filter File.Exists
-         |> Array.toList
-""")>]
-let ``sourceFiles returns absolute paths for untracked files, recursing into subdirectories`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+let ``sourceFiles returns absolute paths for untracked files, recursing into subdirectories`` () =
+    withScratch (fun scratch ->
         Directory.CreateDirectory(Path.Combine(scratch, "Nested")) |> ignore
         File.WriteAllText(Path.Combine(scratch, "Foo.cs"), "public class Foo {}\n")
         File.WriteAllText(Path.Combine(scratch, "Nested", "Bar.fs"), "module Bar\n")
 
-        let result = (if jj then Jj.sourceFiles else Git.sourceFiles) scratch
+        let result = Git.sourceFiles scratch
 
         Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Foo.cs")), result)
         Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Nested", "Bar.fs")), result))
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
+[<Fact>]
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
@@ -70,24 +48,13 @@ let ``sourceFiles returns absolute paths for untracked files, recursing into sub
              WorkingDirectory directory
           }
 """)>]
-[<ShouldCatch("""
---- a/Mutannot/Jj.fs
-+++ b/Mutannot/Jj.fs
-@@ -40,6 +40,5 @@
-         |> Array.map (fun line -> line.Trim())
-         |> Array.filter (String.IsNullOrWhiteSpace >> not)
-         |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
--        |> Array.filter (fun path -> Path.GetExtension path = ".cs" || Path.GetExtension path = ".fs")
-         |> Array.filter File.Exists
-         |> Array.toList
-""")>]
-let ``sourceFiles ignores files that are not C# or F#`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+let ``sourceFiles ignores files that are not C# or F#`` () =
+    withScratch (fun scratch ->
         File.WriteAllText(Path.Combine(scratch, "Keep.cs"), "public class Keep {}\n")
         File.WriteAllText(Path.Combine(scratch, "Skip.txt"), "not source\n")
         File.WriteAllText(Path.Combine(scratch, "Data.json"), "{}\n")
 
-        let result = (if jj then Jj.sourceFiles else Git.sourceFiles) scratch
+        let result = Git.sourceFiles scratch
 
         Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Keep.cs")), result)
         Assert.DoesNotContain(Path.GetFullPath(Path.Combine(scratch, "Skip.txt")), result)

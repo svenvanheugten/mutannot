@@ -16,11 +16,7 @@ open Fli
 // repository, so a base actually exists to diff against; they lean on a
 // deliberately *surviving* mutation (one the test does not catch, which would make
 // a full `run` exit 3) to prove that filtering really skipped or kept a mutation
-// rather than the run merely happening to pass. Because the diff against base runs
-// through Vcs, each scenario is a [<Theory>] over both backends: `jj = false` runs
-// it in a git repository (withScratch), `jj = true` in a jj repository not
-// co-located with git (withJjScratch). markBaseAndStartFeature and commitFeature
-// hide the per-backend mechanics of recording the base and moving onto the feature.
+// rather than the run merely happening to pass.
 
 // The library under test: two independent functions so a patch can mutate one
 // without the test covering the other, giving us a surviving mutant on demand.
@@ -102,36 +98,13 @@ let private commit (dir: string) (message: string) =
           "-m"
           message ]
 
-let private runJj (dir: string) (args: string list) =
-    cli {
-        Exec "jj"
-        Arguments args
-        WorkingDirectory dir
-    }
-    |> Command.execute
-    |> Output.throwIfErrored
-    |> ignore
-
-// Records the base files just written as the base to diff against, then moves onto a
-// fresh feature line whose later edits are what `--only-new-or-updated-since base`
-// sees. Under git that means committing the base and branching off for the feature;
-// under jj, bookmarking the auto-snapshotted working copy and `jj new`ing onto an
-// empty child change.
-let private markBaseAndStartFeature (jj: bool) (dir: string) =
-    if jj then
-        runJj dir [ "bookmark"; "create"; "base"; "-r"; "@" ]
-        runJj dir [ "new" ]
-    else
-        commit dir "base"
-        runGit dir [ "branch"; "-M"; "base" ]
-        runGit dir [ "checkout"; "-b"; "feature" ]
-
-// Records the feature edits so `--only-new-or-updated-since` can diff them against
-// base. git needs an explicit commit; jj auto-snapshots the working copy, so there
-// is nothing to do.
-let private commitFeature (jj: bool) (dir: string) (message: string) =
-    if not jj then
-        commit dir message
+// Commits the base files just written as the base to diff against, then branches
+// off onto a feature branch whose later commits are what
+// `--only-new-or-updated-since base` sees.
+let private markBaseAndStartFeature (dir: string) =
+    commit dir "base"
+    runGit dir [ "branch"; "-M"; "base" ]
+    runGit dir [ "checkout"; "-b"; "feature" ]
 
 // Writes the shared Calc library and an xunit v2 test project into `scratch`,
 // returning (libDir, testDir, testProjectPath). The test project globs *.cs
@@ -158,9 +131,7 @@ let private scaffold (scratch: string) =
 
     libDir, testDir, Path.Combine(testDir, "Calc.Tests.csproj")
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
+[<Fact>]
 [<ShouldCatch("""
 --- a/Mutannot/Runner.fs
 +++ b/Mutannot/Runner.fs
@@ -187,20 +158,20 @@ let private scaffold (scratch: string) =
              Console.ForegroundColor <- ConsoleColor.Green
              printf "Success: No new or updated mutations\n"
 """)>]
-let ``run --only-new-or-updated-since runs a newly added mutation and skips an unchanged one`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+let ``run --only-new-or-updated-since runs a newly added mutation and skips an unchanged one`` () =
+    withScratch (fun scratch ->
         let _, testDir, testProject = scaffold scratch
 
         // Base: a surviving mutation (mutates Sub, which no test catches). A full
         // `run` would exit 3 because of it -- so if the feature keeps it, we'll see
         // that.
         File.WriteAllText(Path.Combine(testDir, "OldTests.cs"), testClass "OldTests" "OldPasses" mutateSub)
-        markBaseAndStartFeature jj scratch
+        markBaseAndStartFeature scratch
 
         // Feature: add a new test file with a killed mutation (mutates Add, which its
         // test catches). Only this file appears in the diff against base.
         File.WriteAllText(Path.Combine(testDir, "NewTests.cs"), testClass "NewTests" "NewKilled" mutateAdd)
-        commitFeature jj scratch "add new mutation"
+        commit scratch "add new mutation"
 
         // Only the new mutation is run: it is killed, and the pre-existing surviving
         // mutation is skipped because its file didn't change, so the run succeeds.
@@ -215,11 +186,9 @@ let ``run --only-new-or-updated-since runs a newly added mutation and skips an u
         let fullExit = Program.main [| "run"; testProject |]
         Assert.Equal(3, fullExit))
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
-let ``run --only-new-or-updated-since reruns an updated mutation, not its base version`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+[<Fact>]
+let ``run --only-new-or-updated-since reruns an updated mutation, not its base version`` () =
+    withScratch (fun scratch ->
         let _, testDir, testProject = scaffold scratch
 
         let testFile = Path.Combine(testDir, "Tests.cs")
@@ -227,12 +196,12 @@ let ``run --only-new-or-updated-since reruns an updated mutation, not its base v
         // Base: a mutation that its test catches (mutates Add), so on base this
         // mutation is killed.
         File.WriteAllText(testFile, testClass "Tests" "AddTest" mutateAdd)
-        markBaseAndStartFeature jj scratch
+        markBaseAndStartFeature scratch
 
         // Feature: update the same mutation to a surviving one (now mutates Sub,
         // which the test doesn't catch).
         File.WriteAllText(testFile, testClass "Tests" "AddTest" mutateSub)
-        commitFeature jj scratch "update mutation"
+        commit scratch "update mutation"
 
         // The updated (surviving) patch is what gets run, so the run fails (exit 3).
         // Had it run the base (killed) patch, or filtered the change out entirely,
@@ -243,9 +212,7 @@ let ``run --only-new-or-updated-since reruns an updated mutation, not its base v
 
         Assert.Equal(3, scopedExit))
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
+[<Fact>]
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
@@ -258,20 +225,8 @@ let ``run --only-new-or-updated-since reruns an updated mutation, not its base v
 
      // The contents of `relativePath` as committed at `baseBranch`, read with
 """)>]
-[<ShouldCatch("""
---- a/Mutannot/Jj.fs
-+++ b/Mutannot/Jj.fs
-@@ -68,7 +68,6 @@
-         |> Array.filter (fun path -> Path.GetExtension path = ".cs" || Path.GetExtension path = ".fs")
-         // A modified-then-deleted file still shows in the diff but no longer exists
-         // on disk, so it carries no working-copy patches; drop it.
--        |> Array.filter (fun relativePath -> File.Exists(Path.Combine(root, relativePath)))
-         |> Array.toList
-
-     // The contents of `relativePath` as committed at `baseRevision`, read with
-""")>]
-let ``run --only-new-or-updated-since drops a source file the feature deleted`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+let ``run --only-new-or-updated-since drops a source file the feature deleted`` () =
+    withScratch (fun scratch ->
         let libDir, testDir, testProject = scaffold scratch
 
         // Base: an extra source file (matching the *.cs filter) that exists only to be
@@ -284,7 +239,7 @@ let ``run --only-new-or-updated-since drops a source file the feature deleted`` 
             "namespace Calc;\npublic static class Doomed { public static int Id(int x) => x; }\n"
         )
 
-        markBaseAndStartFeature jj scratch
+        markBaseAndStartFeature scratch
 
         // Feature: add a new killed mutation and delete the base-only source file. The
         // deleted file appears in the diff but is dropped rather than read off disk --
@@ -293,7 +248,7 @@ let ``run --only-new-or-updated-since drops a source file the feature deleted`` 
         // blow up instead of exiting 0.
         File.WriteAllText(Path.Combine(testDir, "NewTests.cs"), testClass "NewTests" "NewKilled" mutateAdd)
         File.Delete doomed
-        commitFeature jj scratch "add mutation and delete file"
+        commit scratch "add mutation and delete file"
 
         // The deletion is skipped, the remaining new mutation is killed, so the run
         // succeeds.
@@ -302,9 +257,7 @@ let ``run --only-new-or-updated-since drops a source file the feature deleted`` 
 
         Assert.Equal(0, scopedExit))
 
-[<Theory>]
-[<InlineData(false)>]
-[<InlineData(true)>]
+[<Fact>]
 [<ShouldCatch("""
 --- a/Mutannot/Runner.fs
 +++ b/Mutannot/Runner.fs
@@ -319,21 +272,21 @@ let ``run --only-new-or-updated-since drops a source file the feature deleted`` 
              printf "Success: No new or updated mutations\n"
              Console.ResetColor()
 """)>]
-let ``run --only-new-or-updated-since builds nothing when the branch touches no mutation`` (jj: bool) =
-    withScratchFor jj (fun scratch ->
+let ``run --only-new-or-updated-since builds nothing when the branch touches no mutation`` () =
+    withScratch (fun scratch ->
         let libDir, testDir, testProject = scaffold scratch
 
         // Base: a surviving mutation, so the project genuinely has something to run --
         // a run that reaches the mutations would exit 3.
         File.WriteAllText(Path.Combine(testDir, "OldTests.cs"), testClass "OldTests" "OldPasses" mutateSub)
-        markBaseAndStartFeature jj scratch
+        markBaseAndStartFeature scratch
 
         // Feature: an ordinary source edit that declares no ShouldCatch patch, which is
         // the common PR case. The file shows up in the diff against base, but yields no
         // new or updated patch.
         let extraFunction = "    public static int Neg(int x) => -x;\n}\n"
         File.WriteAllText(Path.Combine(libDir, "Calc.cs"), calcSource.Replace("}\n", extraFunction))
-        commitFeature jj scratch "unrelated source edit"
+        commit scratch "unrelated source edit"
 
         let scopedExit =
             Program.main [| "run"; testProject; "--only-new-or-updated-since"; "base" |]
