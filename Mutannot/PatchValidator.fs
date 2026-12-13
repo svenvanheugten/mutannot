@@ -75,8 +75,9 @@ module PatchValidator =
     // `run --only-new-or-updated-since` to narrow mutation testing to the patches a
     // branch actually adds or changes. Reuses the same extractPatches logic as
     // `validate`, so a patch counts as "the same" exactly when both commands would
-    // treat it identically. The base version of each file is read with
-    // Git.showAtBase, so it never has to be checked out.
+    // treat it identically. The base version of a file is read with Git.showAtBase,
+    // so it never has to be checked out, and only when the file declares patches now:
+    // a file without patches has no new ones.
     let internal newOrUpdatedPatches (gitRoot: string) (baseBranch: string) =
         Git.changedSourceFiles gitRoot baseBranch
         |> List.collect (fun relativePath ->
@@ -85,13 +86,16 @@ module PatchValidator =
             let currentPatches =
                 extractPatches language (File.ReadAllText(Path.Combine(gitRoot, relativePath)))
 
-            let basePatches =
-                match Git.showAtBase gitRoot baseBranch relativePath with
-                | Some baseText -> extractPatches language baseText
-                | None -> []
+            if List.isEmpty currentPatches then
+                []
+            else
+                let basePatches =
+                    match Git.showAtBase gitRoot baseBranch relativePath with
+                    | Some baseText -> extractPatches language baseText
+                    | None -> []
 
-            currentPatches
-            |> List.filter (fun patch -> not (List.contains patch basePatches)))
+                currentPatches
+                |> List.filter (fun patch -> not (List.contains patch basePatches)))
         |> Set.ofList
 
     // `git apply --check` reports whether the patch would apply to the working tree

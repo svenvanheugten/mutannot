@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Remove support for [Jujutsu](https://github.com/jj-vcs/jj) repositories that aren't co-located with git. It only existed because jj couldn't co-locate workspaces besides the default one, and [since jj 0.46.0 it can](https://github.com/jj-vcs/jj/releases/tag/v0.46.0).
 
+### Fixed
+
+- Fix `run --only-new-or-updated-since` being extremely slow when a lot of files without mutations have changed since the base branch
+
 ## [0.12.1] - 2026-09-15
 
 ### Fixed
