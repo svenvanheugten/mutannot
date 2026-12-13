@@ -7,6 +7,8 @@ This will let you write the [mutations](https://en.wikipedia.org/wiki/Mutation_t
 
 It can help you make sure that a test _actually_ tests what you _think_ that it is testing, and that the test isn't just turning green for some other reason (for example because it goes down a different branch entirely that just _happens_ to lead to the expected result, or because the assertions are too weak to discover anything).
 
+Mutannot mostly _complements_ traditional mutation testing tools. Traditional tools generate mutations _for_ you, so they can find gaps you didn't think of. With mutannot, you write the mutations yourself, so they can introduce exactly the bugs you want your tests to catch. For example, a mutation can replace the code with a plausible alternative that doesn't work, so that the test shows why the code is written the way it is. And since you write each mutation for a specific test, there are far fewer of them, which allows you to use mutannot with slow tests like integration tests, where traditional tools would take too long to run all their mutations.
+
 Currently, only .NET is supported. If you run tests with the classic `dotnet test` (Microsoft.NET.Test.Sdk), any test framework works. If you run them with [Microsoft.Testing.Platform](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-intro), only xunit v3 and NUnit are currently supported.
 
 ## Installation
@@ -63,7 +65,7 @@ To check if your patches are (still) technically valid without running the mutat
 
 To run your mutations, use `dotnet tool run mutannot -- run [path/to/testproject.csproj|fsproj]`. It will do a control run of the original test cases, and then it will run the same tests again with the patches applied, to confirm that they now fail. Add `--jobs <n>` to run multiple mutations in parallel.
 
-Running mutations is slow, so you probably don't want it to be part of your PR pipeline. As a compromise, add `--only-new-or-updated-since <base branch>` (e.g. `--only-new-or-updated-since main`) to run only the mutations that are new or updated compared to a base branch, so a PR checks the mutations it actually touches without paying for the whole suite.
+Each mutation needs its own build and test run, so running all of them takes a while, and you probably don't want that in your PR pipeline. As a compromise, add `--only-new-or-updated-since <base branch>` (e.g. `--only-new-or-updated-since main`) to run only the mutations that are new or updated compared to a base branch.
 
 Use `dotnet tool run mutannot -- --help` to list all commands and options.
 
