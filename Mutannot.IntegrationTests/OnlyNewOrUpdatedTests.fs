@@ -216,14 +216,50 @@ let ``run --only-new-or-updated-since reruns an updated mutation, not its base v
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -89,7 +89,6 @@
+@@ -134,7 +134,7 @@
+                 // or `<name> missing`.
+                 match Int32.TryParse(readLine ()) with
+                 | true, size ->
+-                    let content = Array.zeroCreate<byte> (size + 1)
++                    let content = Array.zeroCreate<byte> size
+                     output.ReadExactly content
+                     Some(relativePath, Encoding.UTF8.GetString(content, 0, size))
+                 | false, _ -> None)
+""")>]
+let ``run --only-new-or-updated-since skips the unchanged mutations of files the branch changed`` () =
+    withScratch (fun scratch ->
+        let _, testDir, testProject = scaffold scratch
+
+        // Base: two test files with the same surviving mutation, so running either of
+        // them would make the run exit 3.
+        let firstFile = Path.Combine(testDir, "FirstTests.cs")
+        let secondFile = Path.Combine(testDir, "SecondTests.cs")
+        File.WriteAllText(firstFile, testClass "FirstTests" "FirstPasses" mutateSub)
+        File.WriteAllText(secondFile, testClass "SecondTests" "SecondPasses" mutateSub)
+        markBaseAndStartFeature scratch
+
+        // Feature: edit both files, but leave their mutations alone.
+        File.AppendAllText(firstFile, "// edited\n")
+        File.AppendAllText(secondFile, "// edited\n")
+        commit scratch "edit around mutations"
+
+        let scopedExit =
+            Program.main [| "run"; testProject; "--only-new-or-updated-since"; "base" |]
+
+        Assert.Equal(0, scopedExit))
+
+[<Fact>]
+[<ShouldCatch("""
+--- a/Mutannot/Git.fs
++++ b/Mutannot/Git.fs
+@@ -91,7 +91,6 @@
          |> Array.filter (String.IsNullOrWhiteSpace >> not)
          // A modified-then-deleted file still shows in the diff but no longer exists
          // on disk, so it carries no working-tree patches; drop it.
 -        |> Array.filter (fun relativePath -> File.Exists(Path.Combine(gitRoot, relativePath)))
          |> Array.toList
 
-     // The contents of `relativePath` as committed at `baseBranch`, read with
+     // The contents of each of `relativePaths` as committed at `baseBranch`, keyed by
 """)>]
 let ``run --only-new-or-updated-since drops a source file the feature deleted`` () =
     withScratch (fun scratch ->

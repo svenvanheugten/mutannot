@@ -75,27 +75,29 @@ module PatchValidator =
     // `run --only-new-or-updated-since` to narrow mutation testing to the patches a
     // branch actually adds or changes. Reuses the same extractPatches logic as
     // `validate`, so a patch counts as "the same" exactly when both commands would
-    // treat it identically. The base version of a file is read with Git.showAtBase,
-    // so it never has to be checked out, and only when the file declares patches now:
-    // a file without patches has no new ones.
+    // treat it identically. The base versions are read with Git.contentsAtBase, so
+    // they never have to be checked out, and only for the files that declare patches
+    // now: a file without patches has no new ones.
     let internal newOrUpdatedPatches (gitRoot: string) (baseBranch: string) =
-        Git.changedSourceFiles gitRoot baseBranch
-        |> List.collect (fun relativePath ->
-            let language = languageOf relativePath
+        let changedFilesWithPatches =
+            Git.changedSourceFiles gitRoot baseBranch
+            |> List.map (fun relativePath ->
+                relativePath,
+                extractPatches (languageOf relativePath) (File.ReadAllText(Path.Combine(gitRoot, relativePath))))
+            |> List.filter (snd >> List.isEmpty >> not)
 
-            let currentPatches =
-                extractPatches language (File.ReadAllText(Path.Combine(gitRoot, relativePath)))
+        let baseContents =
+            Git.contentsAtBase gitRoot baseBranch (List.map fst changedFilesWithPatches)
 
-            if List.isEmpty currentPatches then
-                []
-            else
-                let basePatches =
-                    match Git.showAtBase gitRoot baseBranch relativePath with
-                    | Some baseText -> extractPatches language baseText
-                    | None -> []
+        changedFilesWithPatches
+        |> List.collect (fun (relativePath, currentPatches) ->
+            let basePatches =
+                match Map.tryFind relativePath baseContents with
+                | Some baseText -> extractPatches (languageOf relativePath) baseText
+                | None -> []
 
-                currentPatches
-                |> List.filter (fun patch -> not (List.contains patch basePatches)))
+            currentPatches
+            |> List.filter (fun patch -> not (List.contains patch basePatches)))
         |> Set.ofList
 
     // `git apply --check` reports whether the patch would apply to the working tree

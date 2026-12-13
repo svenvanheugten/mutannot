@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fix `run --only-new-or-updated-since` being extremely slow when a lot of files without mutations have changed since the base branch
+- Fix `run --only-new-or-updated-since` being extremely slow when a lot of files have changed since the base branch
 
 ## [0.12.1] - 2026-09-15
 

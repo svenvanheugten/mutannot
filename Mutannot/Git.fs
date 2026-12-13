@@ -1,7 +1,9 @@
 namespace Mutannot
 
 open System
+open System.Diagnostics
 open System.IO
+open System.Text
 open Fli
 
 module Git =
@@ -71,10 +73,10 @@ module Git =
 
     // The C#/F# source files that differ between `baseBranch` and the working tree,
     // as paths relative to `gitRoot` exactly as git reports them (forward slashes,
-    // repository-root-relative -- the form `git show base:path` also expects). Both
-    // added and modified files appear; deleted files are dropped since they hold no
-    // current patches to run. Used by `run --only-new-or-updated-since` to look at
-    // just the files a branch touched.
+    // repository-root-relative -- the form contentsAtBase's `base:path` also
+    // expects). Both added and modified files appear; deleted files are dropped since
+    // they hold no current patches to run. Used by `run --only-new-or-updated-since`
+    // to look at just the files a branch touched.
     let changedSourceFiles (gitRoot: string) (baseBranch: string) =
         (cli {
             Exec "git"
@@ -92,20 +94,52 @@ module Git =
         |> Array.filter (fun relativePath -> File.Exists(Path.Combine(gitRoot, relativePath)))
         |> Array.toList
 
-    // The contents of `relativePath` as committed at `baseBranch`, read with
-    // `git show base:path` so the base version never has to be checked out. Returns
-    // None when the file does not exist at the base (a file the branch newly added),
-    // in which case all of its current patches count as new.
-    let showAtBase (gitRoot: string) (baseBranch: string) (relativePath: string) =
-        let output =
-            cli {
-                Exec "git"
-                Arguments [ "show"; $"{baseBranch}:{relativePath}" ]
-                WorkingDirectory gitRoot
-            }
-            |> Command.execute
+    // The contents of each of `relativePaths` as committed at `baseBranch`, keyed by
+    // path, read with a single `git cat-file --batch` so the base versions never have
+    // to be checked out. A file that does not exist at the base (a file the branch
+    // newly added) is left out, in which case all of its current patches count as new.
+    let contentsAtBase (gitRoot: string) (baseBranch: string) (relativePaths: string list) =
+        let startInfo =
+            ProcessStartInfo(
+                "git",
+                WorkingDirectory = gitRoot,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true
+            )
 
-        if Output.toExitCode output = 0 then
-            Some(Output.toText output)
-        else
-            None
+        startInfo.ArgumentList.Add "cat-file"
+        startInfo.ArgumentList.Add "--batch=%(objectsize)"
+
+        use git = Process.Start startInfo
+        let input = git.StandardInput.BaseStream
+        let output = git.StandardOutput.BaseStream
+
+        let readLine () =
+            let bytes = ResizeArray<byte>()
+            let mutable next = output.ReadByte()
+
+            while next <> -1 && next <> int '\n' do
+                bytes.Add(byte next)
+                next <- output.ReadByte()
+
+            Encoding.UTF8.GetString(bytes.ToArray())
+
+        let contents =
+            relativePaths
+            |> List.choose (fun relativePath ->
+                input.Write(Encoding.UTF8.GetBytes $"{baseBranch}:{relativePath}\n")
+                input.Flush()
+
+                // Either the file's size in bytes, followed by its contents and a LF,
+                // or `<name> missing`.
+                match Int32.TryParse(readLine ()) with
+                | true, size ->
+                    let content = Array.zeroCreate<byte> (size + 1)
+                    output.ReadExactly content
+                    Some(relativePath, Encoding.UTF8.GetString(content, 0, size))
+                | false, _ -> None)
+            |> Map.ofList
+
+        input.Close()
+        git.WaitForExit()
+        contents
