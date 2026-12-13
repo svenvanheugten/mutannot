@@ -1,6 +1,7 @@
 module Mutannot.IntegrationTests.GitTests
 
 open System.IO
+open Fli
 open Xunit
 open Mutannot
 open Mutannot.Annotations
@@ -107,3 +108,20 @@ let ``sourceFiles returns files with non-ASCII characters in their names`` () =
         let result = Git.sourceFiles scratch
 
         Assert.Contains(Path.GetFullPath(Path.Combine(scratch, "Grüße.cs")), result))
+
+[<Fact>]
+let ``root returns the path of a repository with non-ASCII characters in it`` () =
+    withScratch (fun scratch ->
+        let repo = Path.Combine(scratch, "Grüße")
+        Directory.CreateDirectory repo |> ignore
+
+        cli {
+            Exec "git"
+            Arguments [ "init" ]
+            WorkingDirectory repo
+        }
+        |> Command.execute
+        |> Output.throwIfErrored
+        |> ignore
+
+        Assert.Equal(repo, Path.GetFullPath(Git.root repo)))

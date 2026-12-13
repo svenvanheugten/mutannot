@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix `run --only-new-or-updated-since` being extremely slow when a lot of files have changed since the base branch
 - Fix `validate` and `run --only-new-or-updated-since` silently skipping source files with non-ASCII characters in their names
+- Fix `validate` and `run` failing on Windows in a repository whose path has non-ASCII characters
 
 ## [0.12.1] - 2026-09-15
 

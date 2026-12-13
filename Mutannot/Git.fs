@@ -15,6 +15,7 @@ module Git =
             Exec "git"
             Arguments [ "rev-parse"; "--show-toplevel" ]
             WorkingDirectory directory
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored

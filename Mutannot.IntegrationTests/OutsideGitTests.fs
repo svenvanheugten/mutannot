@@ -40,13 +40,14 @@ let ``validate on a directory outside any git repository surfaces git's error`` 
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -15,6 +15,5 @@ module Git =
-             WorkingDirectory directory
+@@ -18,7 +18,6 @@
+             Encoding(UTF8Encoding false)
           }
           |> Command.execute
 -         |> Output.throwIfErrored
           |> Output.toText)
              .Trim()
+
 """)>]
 let ``run outside any git repository surfaces git's error`` () =
     withTempScratch (fun scratch ->
