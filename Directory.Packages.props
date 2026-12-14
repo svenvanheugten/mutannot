@@ -6,7 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="Argu" Version="6.2.5" />
     <PackageVersion Include="Fli" Version="1.1001.0" />
-    <PackageVersion Include="FSharp.Core" Version="10.0.115" />
+    <PackageVersion Include="FSharp.Core" Version="11.0.101" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="NUnit" Version="4.3.2" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />

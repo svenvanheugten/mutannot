@@ -40,7 +40,7 @@ type RebuildTests() =
             let libProj = Path.Combine(scratch, "Calc", "Calc.csproj")
 
             let assemblyPath =
-                Path.Combine(scratch, "Calc", "bin", "Debug", "net10.0", "PinnedAssemblyName.dll")
+                Path.Combine(scratch, "Calc", "bin", "Debug", "net11.0", "PinnedAssemblyName.dll")
 
             // Build the real project and remember exactly what the library produced.
             build testProj

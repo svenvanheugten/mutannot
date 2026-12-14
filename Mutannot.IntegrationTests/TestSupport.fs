@@ -57,12 +57,12 @@ let itemGroup (items: string list) =
         + (items |> List.map (fun i -> "    " + i + "\n") |> String.concat "")
         + "  </ItemGroup>"
 
-// A `<Project Sdk="Microsoft.NET.Sdk">` targeting net10.0, plus any extra property
+// A `<Project Sdk="Microsoft.NET.Sdk">` targeting net11.0, plus any extra property
 // lines and (already-rendered, e.g. via `itemGroup`) item-group blocks. This is
 // the frame every scratch fixture shares.
 let sdkProject (extraProps: string list) (itemGroups: string list) =
     let props =
-        "<TargetFramework>net10.0</TargetFramework>" :: extraProps
+        "<TargetFramework>net11.0</TargetFramework>" :: extraProps
         |> List.map (fun p -> "    " + p + "\n")
         |> String.concat ""
 
@@ -91,7 +91,7 @@ let xunitV2Packages =
     + "    </PackageReference>\n"
     + "  </ItemGroup>"
 
-// A scratch xunit v2 test project: net10.0, the standard test-package set and a
+// A scratch xunit v2 test project: net11.0, the standard test-package set and a
 // reference to Mutannot.Annotations, plus whatever items its language needs (F#
 // projects need `<Compile>` includes and FSharp.Core), extra property lines and
 // extra project references (e.g. the library under test) the scenario adds.

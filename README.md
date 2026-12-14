@@ -13,7 +13,7 @@ Currently, only .NET is supported. If you run tests with the classic `dotnet tes
 
 ## Installation
 
-`mutannot` is a [.NET tool](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) and requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+`mutannot` is a [.NET tool](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools) and requires the [.NET 11 SDK](https://dotnet.microsoft.com/download).
 
 Install it globally:
 
