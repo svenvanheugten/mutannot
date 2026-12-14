@@ -18,14 +18,14 @@ open Mutannot.IntegrationTests.TestSupport
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -58,7 +58,6 @@
-             WorkingDirectory directory
+@@ -65,7 +65,6 @@
+             Encoding(UTF8Encoding false)
           }
           |> Command.execute
 -         |> Output.throwIfErrored
           |> Output.toText)
-             .Split('\n')
-         |> Array.map (fun line -> line.Trim())
+             .Split('\000', StringSplitOptions.RemoveEmptyEntries)
+         |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
 """)>]
 let ``validate on a directory outside any git repository surfaces git's error`` () =
     withTempScratch (fun scratch ->
@@ -40,13 +40,14 @@ let ``validate on a directory outside any git repository surfaces git's error`` 
 [<ShouldCatch("""
 --- a/Mutannot/Git.fs
 +++ b/Mutannot/Git.fs
-@@ -15,6 +15,5 @@ module Git =
-             WorkingDirectory directory
+@@ -18,7 +18,6 @@
+             Encoding(UTF8Encoding false)
           }
           |> Command.execute
 -         |> Output.throwIfErrored
           |> Output.toText)
              .Trim()
+
 """)>]
 let ``run outside any git repository surfaces git's error`` () =
     withTempScratch (fun scratch ->

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-13
+
+### Changed
+
+- .NET 11 is now required
+
+### Removed
+
+- Remove support for [Jujutsu](https://github.com/jj-vcs/jj) repositories that aren't co-located with git. It only existed because jj couldn't co-locate workspaces besides the default one, and [since jj 0.46.0 it can](https://github.com/jj-vcs/jj/releases/tag/v0.46.0).
+
+### Fixed
+
+- Fix `run --only-new-or-updated-since` being extremely slow when a lot of files have changed since the base branch
+- Fix `validate` and `run --only-new-or-updated-since` silently skipping source files with non-ASCII characters in their names
+- Fix `validate` and `run` failing on Windows in a repository whose path has non-ASCII characters
+
 ## [0.12.1] - 2026-09-15
 
 ### Fixed

@@ -75,20 +75,25 @@ module PatchValidator =
     // `run --only-new-or-updated-since` to narrow mutation testing to the patches a
     // branch actually adds or changes. Reuses the same extractPatches logic as
     // `validate`, so a patch counts as "the same" exactly when both commands would
-    // treat it identically. The base version of each file is read through the VCS
-    // (see Vcs.showAtBase) so it never has to be checked out, which keeps this working
-    // for both git and jj repositories.
+    // treat it identically. The base versions are read with Git.contentsAtBase, so
+    // they never have to be checked out, and only for the files that declare patches
+    // now: a file without patches has no new ones.
     let internal newOrUpdatedPatches (gitRoot: string) (baseBranch: string) =
-        Vcs.changedSourceFiles gitRoot baseBranch
-        |> List.collect (fun relativePath ->
-            let language = languageOf relativePath
+        let changedFilesWithPatches =
+            Git.changedSourceFiles gitRoot baseBranch
+            |> List.map (fun relativePath ->
+                relativePath,
+                extractPatches (languageOf relativePath) (File.ReadAllText(Path.Combine(gitRoot, relativePath))))
+            |> List.filter (snd >> List.isEmpty >> not)
 
-            let currentPatches =
-                extractPatches language (File.ReadAllText(Path.Combine(gitRoot, relativePath)))
+        let baseContents =
+            Git.contentsAtBase gitRoot baseBranch (List.map fst changedFilesWithPatches)
 
+        changedFilesWithPatches
+        |> List.collect (fun (relativePath, currentPatches) ->
             let basePatches =
-                match Vcs.showAtBase gitRoot baseBranch relativePath with
-                | Some baseText -> extractPatches language baseText
+                match Map.tryFind relativePath baseContents with
+                | Some baseText -> extractPatches (languageOf relativePath) baseText
                 | None -> []
 
             currentPatches
@@ -99,7 +104,7 @@ module PatchValidator =
     // without touching any files. Returns None on success, or Some error text
     // describing why it doesn't apply.
     let private checkPatch (gitRoot: string) (patch: string) =
-        let output = Vcs.apply gitRoot [ "--check" ] patch
+        let output = Git.apply gitRoot [ "--check" ] patch
 
         if Output.toExitCode output = 0 then
             None
@@ -141,13 +146,13 @@ module PatchValidator =
             false
 
     // `path` is either a single source file or a directory to scan for C#/F# source
-    // files (see Vcs.sourceFiles).
+    // files (see Git.sourceFiles).
     let internal validate (path: string) =
         let fullPath = Path.GetFullPath path
 
         let sourceFiles =
             if Directory.Exists fullPath then
-                Vcs.sourceFiles fullPath
+                Git.sourceFiles fullPath
             else
                 [ fullPath ]
 
@@ -161,7 +166,7 @@ module PatchValidator =
             0
         else
             let gitRoot =
-                Vcs.root (
+                Git.root (
                     if Directory.Exists fullPath then
                         fullPath
                     else

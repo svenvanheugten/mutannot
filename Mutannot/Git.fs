@@ -1,7 +1,9 @@
 namespace Mutannot
 
 open System
+open System.Diagnostics
 open System.IO
+open System.Text
 open Fli
 
 module Git =
@@ -13,6 +15,7 @@ module Git =
             Exec "git"
             Arguments [ "rev-parse"; "--show-toplevel" ]
             WorkingDirectory directory
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored
@@ -43,13 +46,15 @@ module Git =
     // untracked half honor .gitignore, so ignored build output stays out. ls-files
     // reports paths relative to its working directory, so they are resolved back
     // against `directory`; and `--cached` can list a file that has been deleted from
-    // disk but not yet staged as removed, so those are dropped here.
+    // disk but not yet staged as removed, so those are dropped here. `-z` keeps git
+    // from quoting paths with non-ASCII characters.
     let sourceFiles (directory: string) =
         (cli {
             Exec "git"
 
             Arguments
                 [ "ls-files"
+                  "-z"
                   "--cached"
                   "--others"
                   "--exclude-standard"
@@ -58,54 +63,85 @@ module Git =
                   "*.fs" ]
 
             WorkingDirectory directory
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored
          |> Output.toText)
-            .Split('\n')
-        |> Array.map (fun line -> line.Trim())
-        |> Array.filter (String.IsNullOrWhiteSpace >> not)
+            .Split('\000', StringSplitOptions.RemoveEmptyEntries)
         |> Array.map (fun relativePath -> Path.GetFullPath(Path.Combine(directory, relativePath)))
         |> Array.filter File.Exists
         |> Array.toList
 
     // The C#/F# source files that differ between `baseBranch` and the working tree,
     // as paths relative to `gitRoot` exactly as git reports them (forward slashes,
-    // repository-root-relative -- the form `git show base:path` also expects). Both
-    // added and modified files appear; deleted files are dropped since they hold no
-    // current patches to run. Used by `run --only-new-or-updated-since` to look at
-    // just the files a branch touched.
+    // repository-root-relative -- the form contentsAtBase's `base:path` also
+    // expects). Both added and modified files appear; deleted files are dropped since
+    // they hold no current patches to run. Used by `run --only-new-or-updated-since`
+    // to look at just the files a branch touched. `-z` keeps git from quoting paths
+    // with non-ASCII characters.
     let changedSourceFiles (gitRoot: string) (baseBranch: string) =
         (cli {
             Exec "git"
-            Arguments [ "diff"; "--name-only"; baseBranch; "--"; "*.cs"; "*.fs" ]
+            Arguments [ "diff"; "--name-only"; "-z"; baseBranch; "--"; "*.cs"; "*.fs" ]
             WorkingDirectory gitRoot
+            Encoding(UTF8Encoding false)
          }
          |> Command.execute
          |> Output.throwIfErrored
          |> Output.toText)
-            .Split('\n')
-        |> Array.map (fun line -> line.Trim())
-        |> Array.filter (String.IsNullOrWhiteSpace >> not)
+            .Split('\000', StringSplitOptions.RemoveEmptyEntries)
         // A modified-then-deleted file still shows in the diff but no longer exists
         // on disk, so it carries no working-tree patches; drop it.
         |> Array.filter (fun relativePath -> File.Exists(Path.Combine(gitRoot, relativePath)))
         |> Array.toList
 
-    // The contents of `relativePath` as committed at `baseBranch`, read with
-    // `git show base:path` so the base version never has to be checked out. Returns
-    // None when the file does not exist at the base (a file the branch newly added),
-    // in which case all of its current patches count as new.
-    let showAtBase (gitRoot: string) (baseBranch: string) (relativePath: string) =
-        let output =
-            cli {
-                Exec "git"
-                Arguments [ "show"; $"{baseBranch}:{relativePath}" ]
-                WorkingDirectory gitRoot
-            }
-            |> Command.execute
+    // The contents of each of `relativePaths` as committed at `baseBranch`, keyed by
+    // path, read with a single `git cat-file --batch` so the base versions never have
+    // to be checked out. A file that does not exist at the base (a file the branch
+    // newly added) is left out, in which case all of its current patches count as new.
+    let contentsAtBase (gitRoot: string) (baseBranch: string) (relativePaths: string list) =
+        let startInfo =
+            ProcessStartInfo(
+                "git",
+                WorkingDirectory = gitRoot,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true
+            )
 
-        if Output.toExitCode output = 0 then
-            Some(Output.toText output)
-        else
-            None
+        startInfo.ArgumentList.Add "cat-file"
+        startInfo.ArgumentList.Add "--batch=%(objectsize)"
+
+        use git = Process.Start startInfo
+        let input = git.StandardInput.BaseStream
+        let output = git.StandardOutput.BaseStream
+
+        let readLine () =
+            let bytes = ResizeArray<byte>()
+            let mutable next = output.ReadByte()
+
+            while next <> -1 && next <> int '\n' do
+                bytes.Add(byte next)
+                next <- output.ReadByte()
+
+            Encoding.UTF8.GetString(bytes.ToArray())
+
+        let contents =
+            relativePaths
+            |> List.choose (fun relativePath ->
+                input.Write(Encoding.UTF8.GetBytes $"{baseBranch}:{relativePath}\n")
+                input.Flush()
+
+                // Either the file's size in bytes, followed by its contents and a LF,
+                // or `<name> missing`.
+                match Int32.TryParse(readLine ()) with
+                | true, size ->
+                    let content = Array.zeroCreate<byte> (size + 1)
+                    output.ReadExactly content
+                    Some(relativePath, Encoding.UTF8.GetString(content, 0, size))
+                | false, _ -> None)
+            |> Map.ofList
+
+        input.Close()
+        git.WaitForExit()
+        contents

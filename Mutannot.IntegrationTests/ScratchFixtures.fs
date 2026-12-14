@@ -1,7 +1,7 @@
 // Scratch-directory fixtures: locating mutannot's own tree and standing up unique,
-// self-cleaning working directories under a chosen VCS (git, a non-co-located jj, or
-// none) for a test to run against. These are the filesystem/VCS lifecycle half of the
-// harness; the project-file and graph builders that fill a scratch live in TestSupport.
+// self-cleaning working directories, with or without a git repository, for a test to
+// run against. These are the filesystem/git lifecycle half of the harness; the
+// project-file and graph builders that fill a scratch live in TestSupport.
 module Mutannot.IntegrationTests.ScratchFixtures
 
 open System
@@ -9,13 +9,12 @@ open System.IO
 open Fli
 
 // Mutannot's own working tree. Scratch fixtures are created under it so they inherit
-// the same NuGet configuration the real projects restore with, but each is its own
-// git repository (see withScratch) rather than part of this one.
+// the same NuGet configuration and package versions the real projects restore with,
+// but each is its own git repository (see withScratch) rather than part of this one.
 //
 // Located by walking up from the test binary until `mutannot.slnx` is found, rather
-// than asking a VCS for the root. That keeps the harness working whether mutannot
-// itself is checked out under git, jj (co-located or not), or a plain tarball — the
-// VCS backends are exercised deliberately by withScratch/withJjScratch, not here.
+// than asking git for the root. That keeps the harness working however mutannot
+// itself is checked out — git is exercised deliberately by withScratch, not here.
 let repoRoot =
     let marker = "mutannot.slnx"
 
@@ -73,55 +72,20 @@ let withScratch (body: string -> unit) =
     finally
         forceDelete scratch
 
-// Runs `body scratchAbs` against a unique, self-cleaning scratch directory that is a
-// jj repository *not* co-located with git. It sits under the system temp path rather
-// than mutannot's own tree so that no ancestor git repository is in scope: `git
-// rev-parse` genuinely fails there, which is what makes the jj backend the one that
-// gets exercised. `--config git.colocate=false` keeps jj from writing a .git that
-// `git rev-parse` would otherwise find. The .gitignore is honoured by jj too, so
-// build output and mutannot's generated files stay out of the source scan.
-let withJjScratch (body: string -> unit) =
-    let scratch =
-        Path.Combine(Path.GetTempPath(), "mutannot-jj-" + Guid.NewGuid().ToString("N"))
-
-    try
-        Directory.CreateDirectory scratch |> ignore
-
-        File.WriteAllText(
-            Path.Combine(scratch, ".gitignore"),
-            "[Bb]in/\n[Oo]bj/\n.mutannot/\n*.mutated.csproj\n*.mutated.fsproj\n"
-        )
-
-        cli {
-            Exec "jj"
-            Arguments [ "--config"; "git.colocate=false"; "git"; "init" ]
-            WorkingDirectory scratch
-        }
-        |> Command.execute
-        |> Output.throwIfErrored
-        |> ignore
-
-        body scratch
-    finally
-        forceDelete scratch
-
 // Like withScratch but the scratch sits under the system temp path with no VCS
 // initialized, so `git rev-parse` genuinely fails there. Used to exercise the
 // outside-any-repository error paths, where the whole point is that no repository is
-// in scope.
+// in scope. Nothing above it carries mutannot's package versions, so it gets a copy of
+// them.
 let withTempScratch (body: string -> unit) =
     let scratch =
         Path.Combine(Path.GetTempPath(), "mutannot-notvcs-" + Guid.NewGuid().ToString("N"))
 
     try
         Directory.CreateDirectory scratch |> ignore
+
+        File.Copy(Path.Combine(repoRoot, "Directory.Packages.props"), Path.Combine(scratch, "Directory.Packages.props"))
+
         body scratch
     finally
         forceDelete scratch
-
-// Dispatches to withScratch or withJjScratch by backend, so a single [<Theory>] can
-// exercise the same behaviour under git and under a non-co-located jj repo. `jj =
-// false` selects the git fixture, `jj = true` the jj one; pass it straight through
-// from the theory's InlineData.
-let withScratchFor (jj: bool) (body: string -> unit) =
-    if jj then withJjScratch body else withScratch body

@@ -57,12 +57,12 @@ let itemGroup (items: string list) =
         + (items |> List.map (fun i -> "    " + i + "\n") |> String.concat "")
         + "  </ItemGroup>"
 
-// A `<Project Sdk="Microsoft.NET.Sdk">` targeting net10.0, plus any extra property
+// A `<Project Sdk="Microsoft.NET.Sdk">` targeting net11.0, plus any extra property
 // lines and (already-rendered, e.g. via `itemGroup`) item-group blocks. This is
 // the frame every scratch fixture shares.
 let sdkProject (extraProps: string list) (itemGroups: string list) =
     let props =
-        "<TargetFramework>net10.0</TargetFramework>" :: extraProps
+        "<TargetFramework>net11.0</TargetFramework>" :: extraProps
         |> List.map (fun p -> "    " + p + "\n")
         |> String.concat ""
 
@@ -83,22 +83,22 @@ let sdkProject (extraProps: string list) (itemGroups: string list) =
 // scratch xunit v2 test project carries, with the runner marked build-only.
 let xunitV2Packages =
     "  <ItemGroup>\n"
-    + "    <PackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17.14.1\" />\n"
-    + "    <PackageReference Include=\"xunit\" Version=\"2.9.3\" />\n"
-    + "    <PackageReference Include=\"xunit.runner.visualstudio\" Version=\"3.1.4\">\n"
+    + "    <PackageReference Include=\"Microsoft.NET.Test.Sdk\" />\n"
+    + "    <PackageReference Include=\"xunit\" />\n"
+    + "    <PackageReference Include=\"xunit.runner.visualstudio\">\n"
     + "      <PrivateAssets>all</PrivateAssets>\n"
     + "      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>\n"
     + "    </PackageReference>\n"
     + "  </ItemGroup>"
 
-// A scratch xunit v2 test project: net10.0, the standard test-package set and a
-// reference to Mutannot.Annotations, plus whatever `<Compile>` includes (F#
-// projects need them), extra property lines and extra project references (e.g.
-// the library under test) the scenario adds.
-let xunitV2TestProject (extraProps: string list) (compiles: string list) (projectRefs: string list) =
+// A scratch xunit v2 test project: net11.0, the standard test-package set and a
+// reference to Mutannot.Annotations, plus whatever items its language needs (F#
+// projects need `<Compile>` includes and FSharp.Core), extra property lines and
+// extra project references (e.g. the library under test) the scenario adds.
+let xunitV2TestProject (extraProps: string list) (languageItems: string list) (projectRefs: string list) =
     sdkProject
         extraProps
-        [ itemGroup (compiles |> List.map compileInclude)
+        [ itemGroup languageItems
           itemGroup ((projectRefs |> List.map projectReference) @ [ annotationsReference () ])
           xunitV2Packages ]
 
@@ -106,8 +106,8 @@ let xunitV2TestProject (extraProps: string list) (compiles: string list) (projec
 // carries: the runner marked build-only, exactly as the real MTP test projects use.
 let mtpPackages =
     "  <ItemGroup>\n"
-    + "    <PackageReference Include=\"xunit.v3\" Version=\"3.1.0\" />\n"
-    + "    <PackageReference Include=\"xunit.runner.visualstudio\" Version=\"3.1.4\">\n"
+    + "    <PackageReference Include=\"xunit.v3\" />\n"
+    + "    <PackageReference Include=\"xunit.runner.visualstudio\">\n"
     + "      <PrivateAssets>all</PrivateAssets>\n"
     + "      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>\n"
     + "    </PackageReference>\n"
@@ -116,8 +116,8 @@ let mtpPackages =
 // A scratch Microsoft.Testing.Platform xunit v3 test project: an executable with the
 // platform's dotnet-test support and xunit.v3, so the SDK reports
 // IsTestingPlatformApplication and mutannot detects it as MtpXunitV3. Mirrors
-// xunitV2TestProject's shape (extra props / F# compiles / project refs).
-let mtpXunitV3Project (extraProps: string list) (compiles: string list) (projectRefs: string list) =
+// xunitV2TestProject's shape (extra props / F# items / project refs).
+let mtpXunitV3Project (extraProps: string list) (languageItems: string list) (projectRefs: string list) =
     sdkProject
         ([ "<IsPackable>false</IsPackable>"
            "<Nullable>enable</Nullable>"
@@ -125,7 +125,7 @@ let mtpXunitV3Project (extraProps: string list) (compiles: string list) (project
            "<OutputType>Exe</OutputType>"
            "<TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>" ]
          @ extraProps)
-        [ itemGroup (compiles |> List.map compileInclude)
+        [ itemGroup languageItems
           itemGroup ((projectRefs |> List.map projectReference) @ [ annotationsReference () ])
           mtpPackages ]
 
@@ -134,16 +134,16 @@ let mtpXunitV3Project (extraProps: string list) (compiles: string list) (project
 // EnableNUnitRunner opts into.
 let nunitMtpPackages =
     "  <ItemGroup>\n"
-    + "    <PackageReference Include=\"Microsoft.NET.Test.Sdk\" Version=\"17.14.1\" />\n"
-    + "    <PackageReference Include=\"NUnit\" Version=\"4.3.2\" />\n"
-    + "    <PackageReference Include=\"NUnit3TestAdapter\" Version=\"5.0.0\" />\n"
+    + "    <PackageReference Include=\"Microsoft.NET.Test.Sdk\" />\n"
+    + "    <PackageReference Include=\"NUnit\" />\n"
+    + "    <PackageReference Include=\"NUnit3TestAdapter\" />\n"
     + "  </ItemGroup>"
 
 // A scratch Microsoft.Testing.Platform NUnit test project: an executable with
 // EnableNUnitRunner set, so mutannot detects it as MtpNUnit and drives its
 // self-hosting NUnit runner. Mirrors mtpXunitV3Project's shape (extra props / F#
-// compiles / project refs).
-let mtpNUnitProject (extraProps: string list) (compiles: string list) (projectRefs: string list) =
+// items / project refs).
+let mtpNUnitProject (extraProps: string list) (languageItems: string list) (projectRefs: string list) =
     sdkProject
         ([ "<IsPackable>false</IsPackable>"
            "<Nullable>enable</Nullable>"
@@ -152,7 +152,7 @@ let mtpNUnitProject (extraProps: string list) (compiles: string list) (projectRe
            "<EnableNUnitRunner>true</EnableNUnitRunner>"
            "<TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>" ]
          @ extraProps)
-        [ itemGroup (compiles |> List.map compileInclude)
+        [ itemGroup languageItems
           itemGroup ((projectRefs |> List.map projectReference) @ [ annotationsReference () ])
           nunitMtpPackages ]
 
@@ -201,21 +201,26 @@ let private ext =
     | Csharp -> ".csproj"
     | Fsharp -> ".fsproj"
 
-// F# projects list their sources with <Compile>; C# picks them up implicitly.
-let private projectCompiles (p: Project) =
-    match p.Language, p.Compiles with
-    | Fsharp, Some compiles -> compiles
-    | Fsharp, None -> p.Sources |> List.map (fun s -> s.Name)
-    | Csharp, _ -> []
+// F# projects list their sources with <Compile>, where C# picks them up implicitly,
+// and reference FSharp.Core, which the SDK leaves out under central package management.
+let private languageItems (p: Project) =
+    match p.Language with
+    | Fsharp ->
+        let compiles =
+            p.Compiles |> Option.defaultValue (p.Sources |> List.map (fun s -> s.Name))
+
+        (compiles |> List.map compileInclude)
+        @ [ "<PackageReference Include=\"FSharp.Core\" />" ]
+    | Csharp -> []
 
 let private renderProject (p: Project) =
-    let compiles = projectCompiles p
+    let items = languageItems p
 
     match p.Runner with
-    | None -> sdkProject p.Props [ itemGroup (compiles |> List.map compileInclude); itemGroup p.Items ]
-    | Some XunitV2 -> xunitV2TestProject p.Props compiles p.ProjectRefs
-    | Some MtpXunitV3 -> mtpXunitV3Project p.Props compiles p.ProjectRefs
-    | Some MtpNUnit -> mtpNUnitProject p.Props compiles p.ProjectRefs
+    | None -> sdkProject p.Props [ itemGroup items; itemGroup p.Items ]
+    | Some XunitV2 -> xunitV2TestProject p.Props items p.ProjectRefs
+    | Some MtpXunitV3 -> mtpXunitV3Project p.Props items p.ProjectRefs
+    | Some MtpNUnit -> mtpNUnitProject p.Props items p.ProjectRefs
 
 // Writes every project (and its sources) into `scratch` and returns the absolute path
 // of the run target.

@@ -25,8 +25,8 @@
           ];
           nugetDeps = ./deps.json;
           executables = [ "mutannot" ];
-          dotnet-sdk = pkgs.dotnet-sdk_10;
-          dotnet-runtime = pkgs.dotnet-sdk_10;
+          dotnet-sdk = pkgs.dotnet-sdk_11;
+          dotnet-runtime = pkgs.dotnet-sdk_11;
           useDotnetFromEnv = true;
 
           # Fix for hanging builds
@@ -34,7 +34,6 @@
 
           nativeBuildInputs = [
             pkgs.git
-            pkgs.jujutsu
             pkgs.fantomas
           ];
 
@@ -69,9 +68,8 @@
         devShells.default = pkgs.mkShell {
           packages = [
             pkgs.git
-            pkgs.jujutsu
             pkgs.fantomas
-            pkgs.dotnet-sdk_10
+            pkgs.dotnet-sdk_11
             (pkgs.writeShellApplication {
               name = "update-deps-json";
               meta.description = "Update deps.json with all dependencies that appear in the slnx file.";

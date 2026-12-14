@@ -49,7 +49,7 @@ let runMutations (parsedArguments: ParseResults<RunArguments>) =
     let maybeAllowedPatches =
         parsedArguments.TryGetResult Only_New_Or_Updated_Since
         |> Option.map (fun baseBranch ->
-            PatchValidator.newOrUpdatedPatches (Vcs.root (Path.GetDirectoryName projectPath)) baseBranch)
+            PatchValidator.newOrUpdatedPatches (Git.root (Path.GetDirectoryName projectPath)) baseBranch)
 
     if jobs < 1 then
         eprintfn "--jobs must be at least 1."
