@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- .NET 11 is now required
+- .NET 11 now needs to be installed to run mutannot
 
 ### Removed
 
