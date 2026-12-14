@@ -10,6 +10,11 @@
     "hash": "sha256-KKR2YF6dNKrn0D3ihbXZcicMBvMiQ3pEJB7i8lu5LTw="
   },
   {
+    "pname": "FSharp.Core",
+    "version": "10.0.115",
+    "hash": "sha256-asnVQ6wC7U786E5rBcyI0zHiE4/CiP7SB7xlRVggq2w="
+  },
+  {
     "pname": "Microsoft.ApplicationInsights",
     "version": "2.22.0",
     "hash": "sha256-mUQ63atpT00r49ca50uZu2YCiLg3yd6r3HzTryqcuEA="

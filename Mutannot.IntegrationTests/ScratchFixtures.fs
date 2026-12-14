@@ -9,8 +9,8 @@ open System.IO
 open Fli
 
 // Mutannot's own working tree. Scratch fixtures are created under it so they inherit
-// the same NuGet configuration the real projects restore with, but each is its own
-// git repository (see withScratch) rather than part of this one.
+// the same NuGet configuration and package versions the real projects restore with,
+// but each is its own git repository (see withScratch) rather than part of this one.
 //
 // Located by walking up from the test binary until `mutannot.slnx` is found, rather
 // than asking git for the root. That keeps the harness working however mutannot
@@ -75,13 +75,17 @@ let withScratch (body: string -> unit) =
 // Like withScratch but the scratch sits under the system temp path with no VCS
 // initialized, so `git rev-parse` genuinely fails there. Used to exercise the
 // outside-any-repository error paths, where the whole point is that no repository is
-// in scope.
+// in scope. Nothing above it carries mutannot's package versions, so it gets a copy of
+// them.
 let withTempScratch (body: string -> unit) =
     let scratch =
         Path.Combine(Path.GetTempPath(), "mutannot-notvcs-" + Guid.NewGuid().ToString("N"))
 
     try
         Directory.CreateDirectory scratch |> ignore
+
+        File.Copy(Path.Combine(repoRoot, "Directory.Packages.props"), Path.Combine(scratch, "Directory.Packages.props"))
+
         body scratch
     finally
         forceDelete scratch

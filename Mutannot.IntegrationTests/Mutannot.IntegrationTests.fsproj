@@ -40,9 +40,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
-    <PackageReference Include="xunit.v3" Version="3.1.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+    <PackageReference Include="FSharp.Core" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
@@ -55,8 +56,8 @@
        of this project's own (xunit v3) build while still pulling the full
        transitive graph. -->
   <ItemGroup>
-    <PackageReference Include="xunit" Version="2.9.3" ExcludeAssets="all" />
-    <PackageReference Include="NUnit" Version="4.3.2" ExcludeAssets="all" />
-    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" ExcludeAssets="all" />
+    <PackageReference Include="xunit" ExcludeAssets="all" />
+    <PackageReference Include="NUnit" ExcludeAssets="all" />
+    <PackageReference Include="NUnit3TestAdapter" ExcludeAssets="all" />
   </ItemGroup>
 </Project>
